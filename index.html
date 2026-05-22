@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SNS投稿 自動生成ツール</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: 'Noto Sans JP', sans-serif;
+  background: #f8f7f4;
+  color: #1a1a1a;
+  min-height: 100vh;
+  padding: 2rem 1rem 4rem;
+}
+.container { max-width: 640px; margin: 0 auto; }
+
+.header { margin-bottom: 2rem; }
+.header-label {
+  font-size: 10px;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: #999;
+  margin-bottom: 6px;
+}
+.header h1 { font-size: 22px; font-weight: 700; line-height: 1.3; }
+.header p { font-size: 13px; color: #666; margin-top: 6px; line-height: 1.65; }
+
+.card {
+  background: #fff;
+  border: 0.5px solid #e0ddd5;
+  border-radius: 12px;
+  padding: 1.25rem 1.25rem;
+  margin-bottom: 1.25rem;
+}
+.card-title {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #aaa;
+  margin-bottom: 1rem;
+  padding-bottom: 8px;
+  border-bottom: 0.5px solid #f0ede6;
+}
+
+.field { margin-bottom: 12px; }
+.field label {
+  display: block;
+  font-size: 13px;
+  font-weight: 500;
+  color: #555;
+  margin-bottom: 5px;
+}
+.field input, .field textarea, .field select {
+  width: 100%;
+  font-family: 'Noto Sans JP', sans-serif;
+  font-size: 14px;
+  background: #faf9f7;
+  border: 0.5px solid #ddd;
+  border-radius: 8px;
+  color: #1a1a1a;
+  padding: 9px 12px;
+  resize: vertical;
+  outline: none;
+  transition: border-color 0.15s;
+}
+.field input:focus, .field textarea:focus, .field select:focus { border-color: #999; }
+.field textarea { min-height: 60px; line-height: 1.65; }
+.field .hint { font-size: 11px; color: #aaa; margin-top: 4px; line-height: 1.5; }
+.row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+.gen-btn {
+  width: 100%;
+  padding: 14px;
+  font-family: 'Noto Sans JP', sans-serif;
+  font-size: 15px;
+  font-weight: 700;
+  background: #1a1a1a;
+  color: #fff;
+  border: none;
+  border-radius: 10px;
+  cursor: pointer;
+  transition: opacity 0.15s, transform 0.1s;
+  margin-top: 4px;
+}
+.gen-btn:hover { opacity: 0.82; }
+.gen-btn:active { transform: scale(0.99); }
+.gen-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+
+.loading {
+  text-align: center;
+  padding: 2.5rem 1rem;
+  color: #888;
+  font-size: 14px;
+  display: none;
+}
+.dot {
+  display: inline-block; width: 6px; height: 6px;
+  border-radius: 50%; background: #bbb; margin: 0 3px;
+  animation: bounce 1.2s infinite;
+}
+.dot:nth-child(2) { animation-delay: 0.2s; }
+.dot:nth-child(3) { animation-delay: 0.4s; }
+@keyframes bounce {
+  0%,80%,100% { transform: translateY(0); opacity: 0.35; }
+  40% { transform: translateY(-6px); opacity: 1; }
+}
+
+#result { display: none; margin-top: 1.5rem; }
+.result-section { margin-bottom: 1.25rem; }
+.result-label {
+  font-size: 11px; font-weight: 700;
+  letter-spacing: 0.1em; text-transform: uppercase;
+  color: #aaa; margin-bottom: 8px;
+}
+.type-badge {
+  display: inline-block;
+  background: #f3f2ef; border: 0.5px solid #ddd;
+  border-radius: 8px; padding: 7px 13px;
+  font-size: 13px; font-weight: 500;
+  margin-bottom: 7px;
+}
+.type-reason { font-size: 13px; color: #666; line-height: 1.7; }
+
+.post-card {
+  background: #fff; border: 0.5px solid #e0ddd5;
+  border-radius: 12px; padding: 1rem 1.125rem;
+  margin-bottom: 10px;
+}
+.post-card.rec { border-color: #1a1a1a; border-width: 1.5px; }
+.rec-tag {
+  font-size: 10px; font-weight: 700;
+  letter-spacing: 0.08em; text-transform: uppercase;
+  background: #1a1a1a; color: #fff;
+  border-radius: 4px; padding: 2px 8px;
+  display: inline-block; margin-bottom: 8px;
+}
+.post-type-tag { font-size: 11px; color: #bbb; margin-bottom: 8px; font-weight: 500; }
+.post-body { font-size: 14px; line-height: 1.85; color: #1a1a1a; white-space: pre-wrap; word-break: break-word; }
+.post-footer { display: flex; align-items: center; justify-content: space-between; margin-top: 10px; }
+.char-count { font-size: 11px; color: #bbb; }
+.copy-btn {
+  font-size: 12px; font-family: 'Noto Sans JP', sans-serif;
+  background: none; border: 0.5px solid #ddd; border-radius: 6px;
+  color: #888; padding: 4px 10px; cursor: pointer;
+  transition: background 0.12s;
+}
+.copy-btn:hover { background: #f8f7f4; }
+
+.divider { border: none; border-top: 0.5px solid #eee; margin: 1.25rem 0; }
+.error-box {
+  background: #fff5f5; border: 0.5px solid #fcc;
+  border-radius: 8px; padding: 12px 14px;
+  font-size: 13px; color: #c00; line-height: 1.6; margin-top: 1rem;
+  display: none;
+}
+.rec-summary {
+  background: #faf9f7; border: 0.5px solid #e0ddd5;
+  border-radius: 10px; padding: 12px 14px;
+  font-size: 13px; color: #444; line-height: 1.75;
+}
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="header">
+    <div class="header-label">Post Generator</div>
+    <h1>SNS投稿 自動生成ツール</h1>
+    <p>プロフィールとテーマを入力するだけで、最適な投稿型を自動選出してポストを3本生成します。</p>
+  </div>
+
+  <!-- プロフィール -->
+  <div class="card">
+    <div class="card-title">投稿者プロフィール</div>
+
+    <div class="field">
+      <label>名前・アカウント名</label>
+      <input type="text" id="name" placeholder="例：田中 / @tanaka_sns">
+    </div>
+    <div class="field">
+      <label>メイン実績・肩書き</label>
+      <textarea id="jisseki" placeholder="例：元営業マン｜副業Webライターで月収30万達成｜会社員しながら独立準備中"></textarea>
+    </div>
+    <div class="field">
+      <label>ストーリー（過去 → 現在）</label>
+      <textarea id="story" placeholder="例：残業続きの会社員 → 副業を3回失敗 → Webライターに転向 → 半年で月30万 → 独立準備中"></textarea>
+    </div>
+    <div class="row2">
+      <div class="field">
+        <label>発信ジャンル</label>
+        <input type="text" id="genre" placeholder="例：副業・ライター・独立">
+      </div>
+      <div class="field">
+        <label>ターゲット読者層</label>
+        <input type="text" id="target" placeholder="例：20〜40代・副業に興味ある会社員">
+      </div>
+    </div>
+    <div class="field">
+      <label>トーン</label>
+      <select id="tone">
+        <option value="権威×カジュアル（媚びない・でも親しみある）">権威×カジュアル（媚びない・でも親しみある）</option>
+        <option value="カジュアル（話し言葉・ラフ）">カジュアル（話し言葉・ラフ）</option>
+        <option value="丁寧語（ですます調）">丁寧語（ですます調）</option>
+        <option value="煽り系（刺激強め）">煽り系（刺激強め）</option>
+      </select>
+    </div>
+    <div class="field">
+      <label>誘導先チャネル（任意）</label>
+      <input type="text" id="cta_dest" placeholder="例：LINE公式「副業スタートガイド」/ メルマガ">
+    </div>
+  </div>
+
+  <!-- テーマ -->
+  <div class="card">
+    <div class="card-title">投稿テーマ</div>
+    <div class="field">
+      <label>今回のテーマ</label>
+      <textarea id="theme" placeholder="例：副業で最初の1万円を稼ぐまでに必要なたった1つのこと" style="min-height:50px"></textarea>
+      <div class="hint">1〜2行で具体的に。読者の悩みベースで書くと刺さる案が出やすいです。</div>
+    </div>
+    <div class="field">
+      <label>文字数</label>
+      <select id="charcount">
+        <option value="140文字前後（短め）">140文字前後（短め）</option>
+        <option value="250文字前後（長め）" selected>250文字前後（長め）</option>
+      </select>
+    </div>
+  </div>
+
+  <button class="gen-btn" id="genBtn" onclick="generate()">ポストを生成する</button>
+
+  <div class="error-box" id="errBox"></div>
+  <div class="loading" id="loading">
+    <span class="dot"></span><span class="dot"></span><span class="dot"></span>
+    <div style="margin-top:14px">型を判定してポストを生成中...</div>
+  </div>
+  <div id="result"></div>
+</div>
+
+<script>
+function v(id){ return document.getElementById(id).value.trim(); }
+function countChars(t){ return t.replace(/\s/g,'').length; }
+
+function copyText(body, btn){
+  navigator.clipboard.writeText(body).then(()=>{
+    const o=btn.textContent; btn.textContent='コピーしました';
+    setTimeout(()=>btn.textContent=o,1800);
+  });
+}
+
+function extract(tag, text){
+  const re = new RegExp(`===${tag}===\\s*([\\s\\S]*?)(?====|$)`);
+  const m = text.match(re);
+  return m ? m[1].trim() : '';
+}
+
+function postCard(id, typeTag, body, isRec){
+  const cl = countChars(body);
+  return `
+    <div class="post-card${isRec?' rec':''}">
+      ${isRec?'<div class="rec-tag">推奨</div>':''}
+      <div class="post-type-tag">${typeTag}</div>
+      <div class="post-body" id="${id}">${body}</div>
+      <div class="post-footer">
+        <span class="char-count">${cl}文字</span>
+        <button class="copy-btn" onclick="copyText(document.getElementById('${id}').textContent,this)">コピー</button>
+      </div>
+    </div>`;
+}
+
+async function generate(){
+  const theme = v('theme');
+  if(!theme){
+    const e=document.getElementById('errBox');
+    e.style.display='block'; e.textContent='テーマを入力してください。'; return;
+  }
+  document.getElementById('errBox').style.display='none';
+  document.getElementById('result').style.display='none';
+  document.getElementById('loading').style.display='block';
+  document.getElementById('genBtn').disabled=true;
+
+  const sys = `あなたはX（旧Twitter）専門のトップコピーライターです。
+投稿者情報とテーマをもとに、最適な型を自動選出し、ポスト本文を3本生成してください。
+
+## 絶対に守る鉄則
+- 1行目に最もインパクトのある言葉を置く（スクロールを止める）
+- 「いいねして」「RTして」等の直接エンゲージ誘導は絶対に使わない
+- CTAは間接的に（「反応があれば続きを書く」等）
+- 「〜はこう言った」構文は避ける
+- 数字は実数（キリのいい数字より信頼度が高い）
+- 締めがきれいにまとまりすぎない（説教調NG）
+- 絵文字・ハッシュタグ・URLは使用しない
+
+## 型一覧（この中から最適な1つを選ぶ）
+型①共感型／型②クイズ型／型③3STEP行動誘導型／型④BeforeAfterストーリー型
+型⑤昔の自分へモノローグ型／型⑥逆説バズ型／型⑦誤解バスター型／型⑧危機訴求型
+型⑨時短成果型／型⑩リアル体験型／型⑪一撃解説型／型⑫自分ツッコミ型
+
+## 出力形式（必ずこの形式で。セクションタグは正確に）
+===TYPE===
+選出した型名（例：型⑥ 逆説バズ型）
+===REASON===
+選出理由（2〜3行）
+===MAIN===
+メインポスト本文
+===ALT_A_TYPE===
+派生案Aの型名
+===ALT_A===
+派生案Aのポスト本文
+===ALT_B_TYPE===
+派生案Bの型名
+===ALT_B===
+派生案Bのポスト本文
+===REC===
+推奨ポスト（「メイン案」「派生案A」「派生案B」のいずれかを明示）と推奨理由1〜2行`;
+
+  const usr = `## 投稿者情報
+名前：${v('name')||'未入力'}
+実績・肩書き：${v('jisseki')||'未入力'}
+ストーリー：${v('story')||'未入力'}
+発信ジャンル：${v('genre')||'未入力'}
+ターゲット：${v('target')||'未入力'}
+トーン：${v('tone')}
+誘導先：${v('cta_dest')||'なし'}
+
+## テーマ
+${theme}
+
+## 文字数目安
+${v('charcount')}
+
+上記をもとに、型を自動選出してポストを3本生成してください。`;
+
+  try {
+    const res = await fetch('https://api.anthropic.com/v1/messages',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({
+        model:'claude-sonnet-4-20250514',
+        max_tokens:1000,
+        system: sys,
+        messages:[{role:'user',content:usr}]
+      })
+    });
+    const data = await res.json();
+    const raw = data.content?.[0]?.text || '';
+
+    const type = extract('TYPE', raw);
+    const reason = extract('REASON', raw);
+    const main = extract('MAIN', raw);
+    const altAType = extract('ALT_A_TYPE', raw);
+    const altA = extract('ALT_A', raw);
+    const altBType = extract('ALT_B_TYPE', raw);
+    const altB = extract('ALT_B', raw);
+    const rec = extract('REC', raw);
+
+    const recIsMain = rec.includes('メイン');
+    const recIsA = rec.includes('派生案A') || (!recIsMain && rec.toLowerCase().includes('a'));
+    const recIsB = rec.includes('派生案B') || (!recIsMain && !recIsA && rec.toLowerCase().includes('b'));
+
+    document.getElementById('loading').style.display='none';
+    const r = document.getElementById('result');
+    r.style.display='block';
+    r.innerHTML=`
+      <div style="margin-top:1.5rem">
+        <div class="result-section">
+          <div class="result-label">選出された型</div>
+          <div class="type-badge">${type}</div>
+          <div class="type-reason">${reason}</div>
+        </div>
+        <hr class="divider">
+        <div class="result-section">
+          <div class="result-label">メイン案</div>
+          ${postCard('pb_main', type, main, recIsMain)}
+        </div>
+        <div class="result-section">
+          <div class="result-label">派生案 A</div>
+          ${postCard('pb_altA', altAType, altA, recIsA)}
+        </div>
+        <div class="result-section">
+          <div class="result-label">派生案 B</div>
+          ${postCard('pb_altB', altBType, altB, recIsB)}
+        </div>
+        <hr class="divider">
+        <div class="result-section">
+          <div class="result-label">最終推奨</div>
+          <div class="rec-summary">${rec}</div>
+        </div>
+      </div>`;
+  } catch(e) {
+    document.getElementById('loading').style.display='none';
+    const eb=document.getElementById('errBox');
+    eb.style.display='block';
+    eb.textContent='エラーが発生しました。もう一度お試しください。';
+  }
+  document.getElementById('genBtn').disabled=false;
+}
+</script>
+</body>
+</html>
